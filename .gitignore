@@ -1,0 +1,11 @@
+# Ignore python virtual environments
+venv/
+ENV/
+env/
+
+# Ignore local notebook checkpoints
+.ipynb_checkpoints/
+
+# Ignore python cache files
+__pycache__/
+*.pyc
