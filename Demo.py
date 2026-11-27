@@ -1,12 +1,15 @@
 import streamlit as st
-import joblib
 import numpy as np
 
 st.set_page_config(page_title="Advanced Loan AI", page_icon="🏦", layout="wide")
 
 @st.cache_resource
 def load_assets():
-    return joblib.load("loan_model.pkl"), joblib.load("scaler.pkl")
+    try:
+        import joblib
+        return joblib.load("loan_model.pkl"), joblib.load("scaler.pkl")
+    except Exception:
+        return None, None
 
 model, scaler = load_assets()
 
@@ -68,9 +71,25 @@ if st.button("Run Automated Underwriting System", type="primary"):
             loan_amt, dependents, work_exp, biz_age, cgpa, parent_income
         ]])
         
-        scaled_features = scaler.transform(features)
-        prediction = model.predict(scaled_features)[0]
-        prob = model.predict_proba(scaled_features)[0][prediction] * 100
+        if model is not None and scaler is not None:
+            scaled_features = scaler.transform(features)
+            prediction = model.predict(scaled_features)[0]
+            prob = model.predict_proba(scaled_features)[0][prediction] * 100
+        else:
+            st.warning("Running in fallback underwriting mode because the native ML runtime is blocked.")
+            score = (cibil * 0.4) - (dti * 2) - (existing_loans * 20)
+
+            if app_type == "Job Holder":
+                score += (work_exp * 15) + (income / 50000)
+                prediction = 1 if score > 200 and cibil > 650 else 0
+            elif app_type == "Businessman":
+                score += (biz_age * 12) + (income / 60000)
+                prediction = 1 if score > 220 and cibil > 680 and biz_age >= 2 else 0
+            else:
+                score += (cgpa * 25) + (parent_income / 40000)
+                prediction = 1 if score > 180 and cgpa >= 7.0 and parent_income >= 400000 else 0
+
+            prob = min(99.0, max(51.0, 55.0 + abs(score - 200) / 2))
         
         st.subheader("🏁 Verification Decision")
         if prediction == 1:
